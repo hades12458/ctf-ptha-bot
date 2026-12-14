@@ -26,6 +26,36 @@ client = discord.Client(intents=intents)
 @client.event
 async def on_ready():
     print(f"Connecté en tant que {client.user} — reaction-role actif")
+    await sync_reactions()
+
+
+async def sync_reactions():
+    channel = client.get_channel(CHANNEL_ID)
+    if not channel:
+        return
+    try:
+        message = await channel.fetch_message(MESSAGE_ID)
+    except (discord.NotFound, discord.HTTPException):
+        return
+    guild = client.get_guild(GUILD_ID)
+    if not guild:
+        return
+    for reaction in message.reactions:
+        role_ids = ROLES.get(str(reaction.emoji))
+        if not role_ids:
+            continue
+        roles = [guild.get_role(rid) for rid in role_ids]
+        if not all(roles):
+            continue
+        async for user in reaction.users():
+            if user.id == client.user.id:
+                continue
+            member = await get_member(guild, user.id)
+            if member:
+                try:
+                    await member.add_roles(*roles, reason="Reaction role sync")
+                except discord.Forbidden:
+                    pass
 
 
 async def get_member(guild, user_id):
